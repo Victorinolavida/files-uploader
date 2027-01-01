@@ -22,6 +22,14 @@ func NewDB(databaseURL string) *bun.DB {
 		path = defaultPath
 	}
 
+	// The API and the worker write to the same file. Wait for the other one to
+	// finish instead of failing right away with SQLITE_BUSY.
+	separator := "?"
+	if strings.Contains(path, "?") {
+		separator = "&"
+	}
+	path += separator + "_pragma=busy_timeout(5000)"
+
 	sqlDB, err := sql.Open("sqlite", path)
 	if err != nil {
 		log.Fatal(err)
