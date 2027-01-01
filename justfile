@@ -36,3 +36,10 @@ gateway-proxy node="kind-control-plane":
 # run all the tests
 test:
     go test ./...
+
+# build both images, load them into kind and restart the apps
+deploy cluster="kind": build
+    kind load docker-image --name {{cluster}} files-uploader-api:dev files-uploader-worker:dev
+    kubectl --context kind-{{cluster}} -n files-uploader rollout restart deploy/api deploy/worker
+    kubectl --context kind-{{cluster}} -n files-uploader rollout status deploy/api --timeout=120s
+    kubectl --context kind-{{cluster}} -n files-uploader rollout status deploy/worker --timeout=120s
