@@ -15,8 +15,11 @@ import (
 	"files-uploader/internal/events"
 	"files-uploader/internal/http/middleware"
 	"files-uploader/internal/models"
+	filesrepository "files-uploader/internal/repository/files"
 	"files-uploader/internal/service"
 	"files-uploader/pkg/http/response"
+
+	"github.com/google/uuid"
 )
 
 type Router struct {
@@ -62,6 +65,7 @@ func NewRouter(render func(http.ResponseWriter, any), serv service.FileService, 
 	mux.Handle("POST /uploads/{id}/complete", protect(http.HandlerFunc(r.FileComplete)))
 	mux.Handle("GET /uploads/list", protect(http.HandlerFunc(r.ListUploads)))
 	mux.Handle("GET /uploads/events", protect(http.HandlerFunc(r.UploadEvents)))
+	mux.Handle("DELETE /uploads/{id}", protect(http.HandlerFunc(r.DeleteUpload)))
 	return mux
 }
 
@@ -401,6 +405,30 @@ func (r *Router) ListUploads(w http.ResponseWriter, re *http.Request) {
 	resBytes, _ := json.Marshal(resp)
 	w.WriteHeader(http.StatusOK)
 	w.Write(resBytes)
+}
+
+func (r *Router) DeleteUpload(w http.ResponseWriter, re *http.Request) {
+	userID, ok := middleware.UserID(re.Context())
+	if !ok {
+		response.SendError(w, "unauthenticated", http.StatusUnauthorized)
+		return
+	}
+	id, err := uuid.Parse(re.PathValue("id"))
+	if err != nil {
+		response.SendError(w, "file not found", http.StatusNotFound)
+		return
+	}
+
+	if err := r.serv.DeleteFile(re.Context(), userID, id); err != nil {
+		if errors.Is(err, filesrepository.ErrFileNotFound) {
+			response.SendError(w, "file not found", http.StatusNotFound)
+			return
+		}
+		slog.Error("error deleting file", slog.Any("id", id), slog.Any("error", err))
+		response.SendError(w, "internal server error", http.StatusInternalServerError)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (r *Router) UploadEvents(w http.ResponseWriter, re *http.Request) {

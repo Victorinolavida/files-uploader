@@ -22,6 +22,7 @@ type FileService interface {
 	ListAllParts(ctx context.Context, key, uploadID string) (*s3.ListPartsOutput, error)
 	CompleteFileUpload(context.Context, *models.File, *s3.ListPartsOutput) error
 	ListFiles(context.Context, uuid.UUID) ([]*models.File, error)
+	DeleteFile(ctx context.Context, userID, id uuid.UUID) error
 	PresignDownload(ctx context.Context, key, fileName, contentType string) (*v4.PresignedHTTPRequest, time.Time, error)
 }
 

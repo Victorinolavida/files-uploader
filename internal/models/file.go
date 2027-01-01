@@ -25,6 +25,7 @@ const (
 	UploadingStatus FileStatus = FileStatus("uploading")
 	Validating      FileStatus = FileStatus("validating")
 	Rejected        FileStatus = FileStatus("rejected")
+	Deleted         FileStatus = FileStatus("deleted")
 
 	SinglePart UploadMode = UploadMode("single")
 	MultiPart  UploadMode = UploadMode("multipart")
@@ -107,6 +108,13 @@ func (f *File) Reject(reason string) {
 	f.DeletedAt = now
 	f.UpdatedAt = now
 	f.Status = string(Rejected)
+}
+
+func (f *File) SetAsDeleted() {
+	now := time.Now()
+	f.DeletedAt = now
+	f.UpdatedAt = now
+	f.Status = string(Deleted)
 }
 
 func (f *File) SetAsUploading() error {

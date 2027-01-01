@@ -33,10 +33,14 @@ type app struct {
 
 func newApp(t *testing.T) *app {
 	t.Helper()
-	// Presigning is local, so these tests never connect to this address.
+	// Accepts every delete. Nothing else in these tests calls the storage.
+	storage := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	t.Cleanup(storage.Close)
 	client := s3.New(s3.Options{
 		Region:       "us-east-1",
-		BaseEndpoint: aws.String("http://storage.invalid"),
+		BaseEndpoint: aws.String(storage.URL),
 		UsePathStyle: true,
 		Credentials:  credentials.NewStaticCredentialsProvider("user", "pass", ""),
 	})
@@ -147,6 +151,47 @@ func TestUsersOnlyReachTheirOwnFiles(t *testing.T) {
 		if err := json.Unmarshal(w.Body.Bytes(), &items); err != nil || len(items) != want {
 			t.Errorf("listed %d files, err = %v, want %d", len(items), err, want)
 		}
+	}
+}
+
+func TestDeleteUpload(t *testing.T) {
+	a := newApp(t)
+	owner, other := uuid.New(), uuid.New()
+	save := func(uploaded bool) string {
+		f, err := models.NewFile(owner, "a.txt", "text/plain", 10)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if uploaded {
+			f.SetAsUploaded()
+		}
+		if err := a.files.SaveFileMetadata(context.Background(), f); err != nil {
+			t.Fatal(err)
+		}
+		return "/uploads/" + f.ID.String()
+	}
+	file, pending := save(true), save(false)
+
+	steps := []struct {
+		name string
+		user uuid.UUID
+		path string
+		want int
+	}{
+		{"another user", other, file, http.StatusNotFound},
+		{"not uploaded yet", owner, pending, http.StatusNotFound},
+		{"unknown file", owner, "/uploads/" + uuid.NewString(), http.StatusNotFound},
+		{"invalid id", owner, "/uploads/abc", http.StatusNotFound},
+		{"owner", owner, file, http.StatusNoContent},
+		{"already deleted", owner, file, http.StatusNotFound},
+	}
+	for _, s := range steps {
+		if w := a.as(t, s.user, "DELETE", s.path, ""); w.Code != s.want {
+			t.Errorf("%s: status = %d %s, want %d", s.name, w.Code, w.Body, s.want)
+		}
+	}
+	if w := a.as(t, owner, "GET", "/uploads/list", ""); w.Body.String() != "[]" {
+		t.Errorf("list after delete = %s, want []", w.Body)
 	}
 }
 

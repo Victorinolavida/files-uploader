@@ -24,6 +24,7 @@ import (
 // fakeS3 answers the calls made by ProcessUpload for an object of a given size.
 type fakeS3 struct {
 	size  int
+	deny  bool // refuse every request
 	mu    sync.Mutex
 	calls []string
 }
@@ -33,6 +34,10 @@ func (f *fakeS3) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	f.calls = append(f.calls, r.Method+" "+r.URL.Path)
 	f.mu.Unlock()
 
+	if f.deny {
+		w.WriteHeader(http.StatusForbidden)
+		return
+	}
 	switch r.Method {
 	case http.MethodHead:
 		w.Header().Set("Content-Length", strconv.Itoa(f.size))
@@ -116,6 +121,37 @@ func TestProcessUploadRejectsSizeMismatch(t *testing.T) {
 	files, err := serv.ListFiles(ctx, file.UserID)
 	if err != nil || len(files) != 0 {
 		t.Errorf("listed %d files, err = %v, want 0", len(files), err)
+	}
+}
+
+func TestDeleteFileKeepsFileWhenStorageFails(t *testing.T) {
+	ctx := context.Background()
+	storage := &fakeS3{size: 100}
+	serv := newService(t, storage)
+	file := saveFile(t, serv, 100)
+	if _, err := serv.ProcessUpload(ctx, file.ObjectKey); err != nil {
+		t.Fatal(err)
+	}
+	listed := func() int {
+		files, err := serv.ListFiles(ctx, file.UserID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return len(files)
+	}
+
+	storage.deny = true
+	if err := serv.DeleteFile(ctx, file.UserID, file.ID); err == nil || listed() != 1 {
+		t.Fatalf("err = %v, listed = %d, want an error and the file still listed", err, listed())
+	}
+
+	storage.deny = false
+	if err := serv.DeleteFile(ctx, file.UserID, file.ID); err != nil || listed() != 0 {
+		t.Fatalf("err = %v, listed = %d, want the file deleted", err, listed())
+	}
+	want := "DELETE /bucket/files/" + file.UserID.String() + "/" + file.ID.String()
+	if last := storage.calls[len(storage.calls)-1]; last != want {
+		t.Errorf("last call = %s, want %s", last, want)
 	}
 }
 
