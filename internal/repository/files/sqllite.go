@@ -2,6 +2,8 @@ package filesrepository
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 
 	"files-uploader/internal/models"
 	"files-uploader/internal/repository"
@@ -9,6 +11,8 @@ import (
 	"github.com/google/uuid"
 	"github.com/uptrace/bun"
 )
+
+var ErrFileNotFound = errors.New("file not found")
 
 type sqlLiteFilesRepo struct {
 	db *bun.DB
@@ -27,6 +31,18 @@ func (repo *sqlLiteFilesRepo) Delete() {}
 func (repo *sqlLiteFilesRepo) Update(cxt context.Context, f *models.File) error {
 	_, err := repo.db.NewUpdate().Model(f).WherePK().Exec(cxt)
 	return err
+}
+
+func (repo *sqlLiteFilesRepo) FindByID(ctx context.Context, id uuid.UUID) (*models.File, error) {
+	file := new(models.File)
+	err := repo.db.NewSelect().Model(file).Where("id = ?", id).Scan(ctx)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, ErrFileNotFound
+		}
+		return nil, err
+	}
+	return file, nil
 }
 
 func (repo *sqlLiteFilesRepo) FindByKey(ctx context.Context, key string) (*models.File, error) {

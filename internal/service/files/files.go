@@ -12,6 +12,7 @@ import (
 	"files-uploader/config"
 	"files-uploader/internal/models"
 	"files-uploader/internal/repository"
+	filesrepository "files-uploader/internal/repository/files"
 	"files-uploader/internal/service"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
@@ -38,10 +39,14 @@ type FileServ struct {
 
 func NewFileServices(repo repository.FilesRepository, client *s3.Client, cfg config.BucketConfig) service.FileService {
 	fileServ := &FileServ{
-		repo:          repo,
-		client:        client,
-		presignClient: s3.NewPresignClient(client),
-		bucket:        cfg.Bucket,
+		repo:   repo,
+		client: client,
+		presignClient: s3.NewPresignClient(client, s3.WithPresignClientFromClientOptions(func(o *s3.Options) {
+			if cfg.PublicURL != "" {
+				o.BaseEndpoint = aws.String(cfg.PublicURL)
+			}
+		})),
+		bucket: cfg.Bucket,
 	}
 	return fileServ
 }
@@ -234,6 +239,31 @@ func (serv *FileServ) CompleteFileUpload(ctx context.Context, file *models.File,
 
 func (serv *FileServ) ListFiles(ctx context.Context, userID uuid.UUID) ([]*models.File, error) {
 	return serv.repo.ListByUser(ctx, userID)
+}
+
+// DeleteFile removes an uploaded file of the given user. Files that belong to
+// someone else, or that are not uploaded, are reported as not found.
+func (serv *FileServ) DeleteFile(ctx context.Context, userID, id uuid.UUID) error {
+	file, err := serv.repo.FindByID(ctx, id)
+	if err != nil {
+		return err
+	}
+	if file.UserID != userID || file.Status != string(models.Uploaded) {
+		return filesrepository.ErrFileNotFound
+	}
+
+	// Delete the object first: if it fails, the file stays listed and the user
+	// can try again. Deleting an object that is already gone is not an error.
+	_, err = serv.client.DeleteObject(ctx, &s3.DeleteObjectInput{
+		Bucket: aws.String(serv.bucket),
+		Key:    aws.String(file.ObjectKey),
+	})
+	if err != nil {
+		return err
+	}
+
+	file.SetAsDeleted()
+	return serv.repo.Update(ctx, file)
 }
 
 func (serv *FileServ) PresignDownload(ctx context.Context, key, fileName, contentType string) (*v4.PresignedHTTPRequest, time.Time, error) {

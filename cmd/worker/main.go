@@ -36,7 +36,7 @@ func main() {
 	}
 	log.Info("connected to bucket")
 
-	db := db.NewDB()
+	db := db.NewDB(appConfig.DatabaseURL)
 	repo := filesrepository.NewFilesRepository(db)
 
 	redisClient := redis.NewClient(&redis.Options{Addr: appConfig.RedisAddr})

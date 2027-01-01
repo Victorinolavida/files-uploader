@@ -1,0 +1,82 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: minio
+  namespace: files-uploader
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: minio
+  template:
+    metadata:
+      labels:
+        app: minio
+    spec:
+      enableServiceLinks: false
+      initContainers:
+        - name: wait-for-redis
+          image: redis:7
+          command:
+            ["/bin/sh", "-c", "until redis-cli -h redis ping; do sleep 1; done"]
+      containers:
+        - name: minio
+          image: pgsty/minio:RELEASE.2026-08-04T00-00-00Z
+          imagePullPolicy: IfNotPresent
+          args: ["server", "/data", "--console-address", ":9001"]
+          ports:
+            - containerPort: 9000
+            - containerPort: 9001
+          env:
+            - name: MINIO_ROOT_USER
+              valueFrom:
+                secretKeyRef: { name: app-secrets, key: MINIO_ROOT_USER }
+            - name: MINIO_ROOT_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: app-secrets, key: MINIO_ROOT_PASSWORD }
+            - name: MINIO_NOTIFY_REDIS_ENABLE_UPLOADS
+              value: "on"
+            - name: MINIO_NOTIFY_REDIS_ADDRESS_UPLOADS
+              value: redis:6379
+            - name: MINIO_NOTIFY_REDIS_KEY_UPLOADS
+              value: minio:events
+            - name: MINIO_NOTIFY_REDIS_FORMAT_UPLOADS
+              value: access
+            - name: MINIO_API_CORS_ALLOW_ORIGIN
+              value: http://localhost:3000
+          readinessProbe:
+            httpGet:
+              path: /minio/health/ready
+              port: 9000
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /minio/health/live
+              port: 9000
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          volumeMounts:
+            - name: data
+              mountPath: /data
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: minio-data
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: minio
+  namespace: files-uploader
+spec:
+  selector:
+    app: minio
+  ports:
+    - name: api
+      port: 9000
+      targetPort: 9000
+    - name: console
+      port: 9001
+      targetPort: 9001

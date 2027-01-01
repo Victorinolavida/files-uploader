@@ -65,7 +65,7 @@ func main() {
 		os.Exit(1)
 	}
 
-	db := db.NewDB()
+	db := db.NewDB(appConfig.DatabaseURL)
 	repo := filesrepository.NewFilesRepository(db)
 	userRepo := userrepository.NewUserRepo(db)
 	mux := http.NewServeMux()

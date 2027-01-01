@@ -10,6 +10,7 @@ import (
 
 type FilesRepository interface {
 	Save(context.Context, *models.File) error
+	FindByID(ctx context.Context, id uuid.UUID) (*models.File, error)
 	FindByKey(ctx context.Context, key string) (*models.File, error)
 	Delete()
 	Update(cxt context.Context, f *models.File) error

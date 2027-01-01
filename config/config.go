@@ -31,6 +31,9 @@ type BucketConfig struct {
 	Password string
 	User     string
 	URL      string
+	// PublicURL is the address clients use in presigned URLs. It differs from
+	// URL when the app reaches the bucket through an internal hostname.
+	PublicURL string
 }
 
 const (
@@ -43,13 +46,6 @@ const (
 	localRedisPort = "6379"
 )
 
-// type TokenConfig struct {
-// 	Secret   string        `koanf:"secret"`
-// 	Issuer   string        `koanf:"issuer"`
-// 	Audience string        `koanf:"audience"`
-// 	TTL      time.Duration `koanf:"ttl"`
-// }
-
 func Load() (*Config, error) {
 	if err := godotenv.Load(); err != nil {
 		slog.Warn("No .env file found")
@@ -61,6 +57,7 @@ func Load() (*Config, error) {
 	bucket := os.Getenv("S3_BUCKET")
 	region := os.Getenv("AWS_REGION")
 	awsS3Url := os.Getenv("AWS_S3_URL")
+	awsS3PublicURL := envOrDefault("AWS_S3_PUBLIC_URL", awsS3Url)
 	redistHost := os.Getenv("REDIST_HOST")
 	redistPort := os.Getenv("REDIST_PORT")
 	tokenSecret := os.Getenv("TOKEN_SECRET")
@@ -95,6 +92,7 @@ func Load() (*Config, error) {
 		bucketConfig.User = localUser
 		bucketConfig.Password = localPassword
 		bucketConfig.URL = awsS3Url
+		bucketConfig.PublicURL = awsS3PublicURL
 	}
 
 	tokenTTL, err := time.ParseDuration(tokenTTLRaw)

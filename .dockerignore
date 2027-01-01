@@ -1,0 +1,6 @@
+.git
+.env
+local.db
+k8s
+*.md
+justfile
