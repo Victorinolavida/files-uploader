@@ -1,0 +1,48 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: redis-insight
+  namespace: files-uploader
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: redis-insight
+  template:
+    metadata:
+      labels:
+        app: redis-insight
+    spec:
+      enableServiceLinks: false
+      containers:
+        - name: redis-insight
+          image: redis/redisinsight:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 5540
+          env:
+            - name: RI_REDIS_HOST
+              value: redis
+            - name: RI_REDIS_PORT
+              value: "6379"
+          volumeMounts:
+            - name: data
+              mountPath: /data
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: redisinsight-data
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis-insight
+  namespace: files-uploader
+spec:
+  selector:
+    app: redis-insight
+  ports:
+    - port: 5540
+      targetPort: 5540

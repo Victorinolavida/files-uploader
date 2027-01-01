@@ -1,0 +1,36 @@
+# Runs the whole project: kubectl apply -k .
+#
+# Lives at the repo root because kustomize can only read files below its own
+# folder, and the migrations are in db/migrations.
+#
+# k8s/secret.yaml is not in git. Create it first:
+#   cp k8s/examples/secret.example.yaml k8s/secret.yaml
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: files-uploader
+
+resources:
+  - k8s/namespace.yaml
+  - k8s/configmap.yaml
+  - k8s/secret.yaml
+  - k8s/pvc.yaml
+  - k8s/redis.yaml
+  - k8s/redisinsight.yaml
+  - k8s/minio.yaml
+  - k8s/minio-init-job.yaml
+  - k8s/migrate-job.yaml
+  - k8s/api.yaml
+  - k8s/worker.yaml
+
+configMapGenerator:
+  # Kustomize has no globs: add every new migration here.
+  - name: db-migrations
+    files:
+      - db/migrations/20261001032214_create_user.sql
+      - db/migrations/20261001144357_add-reject-reason.sql
+      - db/migrations/20261001180217_add-upload-mode.sql
+      - db/migrations/20261001191335_add-files-miltipart-upload.sql
+      - db/migrations/20261102191536_add-users-table.sql
+    options:
+      disableNameSuffixHash: true

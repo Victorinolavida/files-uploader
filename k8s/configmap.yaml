@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: app-config
+  namespace: files-uploader
+data:
+  APP_ENV: local
+  PORT: "8080"
+  DATABASE_URL: sqlite:/data/local.db
+  S3_BUCKET: files-uploader
+  AWS_REGION: us-east-1
+  AWS_S3_URL: http://minio:9000
+  REDIST_HOST: redis
+  REDIST_PORT: "6379"
