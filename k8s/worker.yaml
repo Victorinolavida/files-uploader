@@ -30,11 +30,36 @@ spec:
         - name: worker
           image: files-uploader-worker:dev
           imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8081
           envFrom:
             - configMapRef:
                 name: app-config
             - secretRef:
                 name: app-secrets
+          # Up to 60s to start. The other probes wait for it.
+          startupProbe:
+            httpGet:
+              path: /livez
+              port: 8081
+            periodSeconds: 2
+            timeoutSeconds: 2
+            failureThreshold: 30
+          # /healthz gives up after 2s: keep timeoutSeconds above that.
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8081
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /livez
+              port: 8081
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
           volumeMounts:
             - name: data
               mountPath: /data

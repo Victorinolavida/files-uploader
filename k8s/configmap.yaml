@@ -6,6 +6,8 @@ metadata:
 data:
   APP_ENV: local
   PORT: "8080"
+  # Worker only: port of /livez and /healthz, used by the probes.
+  HEALTH_PORT: "8081"
   DATABASE_URL: sqlite:/data/local.db
   S3_BUCKET: files-uploader
   AWS_REGION: us-east-1

@@ -51,12 +51,18 @@ spec:
               path: /minio/health/ready
               port: 9000
             periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 3
+          # Patient: answers can be slow while it copies a big file, and a
+          # restart would break the copy.
           livenessProbe:
             httpGet:
               path: /minio/health/live
               port: 9000
             initialDelaySeconds: 10
             periodSeconds: 10
+            timeoutSeconds: 10
+            failureThreshold: 6
           volumeMounts:
             - name: data
               mountPath: /data
