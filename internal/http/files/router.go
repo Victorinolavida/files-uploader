@@ -99,8 +99,8 @@ func (r *Router) Uploads(w http.ResponseWriter, re *http.Request) {
 	if err != nil {
 		if errors.Is(err, response.ErrEmtpyBody) {
 			response.SendError(w, err.Error(), http.StatusBadRequest)
+			return
 		}
-
 		response.SendError(w, "internal server error", http.StatusInternalServerError)
 		return
 	}
