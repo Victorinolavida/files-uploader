@@ -13,6 +13,7 @@ import (
 	"files-uploader/config"
 	"files-uploader/internal/db"
 	"files-uploader/internal/events"
+	"files-uploader/internal/health"
 	appRouter "files-uploader/internal/http/files"
 	"files-uploader/internal/http/middleware"
 	"files-uploader/internal/http/users"
@@ -46,10 +47,28 @@ func renderAuth(w http.ResponseWriter, page string, data any) {
 	}
 }
 
+// newMux has all the routes of the API. ready are the checks for /healthz.
+func newMux(files, users http.Handler, ready []health.Check) *http.ServeMux {
+	mux := http.NewServeMux()
+	mux.Handle("/", files)
+	mux.Handle("/users/", http.StripPrefix("/users", users))
+
+	mux.HandleFunc("GET /login", func(w http.ResponseWriter, _ *http.Request) {
+		renderAuth(w, "login", map[string]any{"Year": time.Now().Year()})
+	})
+	mux.HandleFunc("GET /register", func(w http.ResponseWriter, _ *http.Request) {
+		renderAuth(w, "register", map[string]any{"Year": time.Now().Year()})
+	})
+
+	// No live checks: a restart does not fix Redis, MinIO or the database.
+	health.Register(mux, nil, ready)
+	return mux
+}
+
 func main() {
 	appConfig, err := config.Load()
 	if err != nil {
-		log.Panicf("error loading config")
+		log.Panicf("error loading config: %v", err)
 	}
 
 	log := logger.NewLogger(appConfig.AppEnv)
@@ -68,7 +87,6 @@ func main() {
 	db := db.NewDB(appConfig.DatabaseURL)
 	repo := filesrepository.NewFilesRepository(db)
 	userRepo := userrepository.NewUserRepo(db)
-	mux := http.NewServeMux()
 
 	redisClient := redis.NewClient(&redis.Options{Addr: appConfig.RedisAddr})
 	if err := redisClient.Ping(context.Background()).Err(); err != nil {
@@ -92,15 +110,8 @@ func main() {
 	pageAuth := middleware.RequirePageAuth(tokenService, appConfig.CookieConfig.Name, "/register")
 	handler := appRouter.NewRouter(render, fileService, hub, appConfig.CookieConfig.CSRFName, protect, pageAuth)
 	userHandler := users.NewRouter(render, userService, appConfig.CookieConfig, protect)
-	mux.Handle("/", handler)
-	mux.Handle("/users/", http.StripPrefix("/users", userHandler))
-
-	mux.HandleFunc("GET /login", func(w http.ResponseWriter, _ *http.Request) {
-		renderAuth(w, "login", map[string]any{"Year": time.Now().Year()})
-	})
-	mux.HandleFunc("GET /register", func(w http.ResponseWriter, _ *http.Request) {
-		renderAuth(w, "register", map[string]any{"Year": time.Now().Year()})
-	})
+	ready := health.Dependencies(db.DB, redisClient, objStorage, appConfig.BucketConfig.Bucket)
+	mux := newMux(handler, userHandler, ready)
 
 	log.Info("starting server", slog.Int("port", appConfig.Port))
 	if err := http.ListenAndServe(fmt.Sprintf(":%d", appConfig.Port), mux); err != nil {
