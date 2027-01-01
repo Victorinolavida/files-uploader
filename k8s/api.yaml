@@ -37,16 +37,29 @@ spec:
                 name: app-config
             - secretRef:
                 name: app-secrets
+          # Up to 60s to start. The other probes wait for it.
+          startupProbe:
+            httpGet:
+              path: /livez
+              port: 8080
+            periodSeconds: 2
+            timeoutSeconds: 2
+            failureThreshold: 30
+          # /healthz gives up after 2s: keep timeoutSeconds above that.
           readinessProbe:
-            tcpSocket:
+            httpGet:
+              path: /healthz
               port: 8080
-            initialDelaySeconds: 5
             periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 3
           livenessProbe:
-            tcpSocket:
+            httpGet:
+              path: /livez
               port: 8080
-            initialDelaySeconds: 15
             periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
           volumeMounts:
             - name: data
               mountPath: /data

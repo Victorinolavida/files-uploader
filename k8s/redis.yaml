@@ -23,9 +23,11 @@ spec:
           args: ["redis-server", "--appendonly", "yes"]
           ports:
             - containerPort: 6379
+          # -e: exit 1 if the answer is an error, like LOADING while Redis reads
+          # its data. Not in livenessProbe, or a slow load would end in a restart.
           readinessProbe:
             exec:
-              command: ["redis-cli", "ping"]
+              command: ["redis-cli", "-e", "ping"]
             initialDelaySeconds: 5
             periodSeconds: 5
             timeoutSeconds: 5

@@ -27,6 +27,29 @@ spec:
               value: redis
             - name: RI_REDIS_PORT
               value: "6379"
+          # /api/health/ does not check Redis. Up to 2 minutes for the first
+          # start, which creates its own database.
+          startupProbe:
+            httpGet:
+              path: /api/health/
+              port: 5540
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 24
+          readinessProbe:
+            httpGet:
+              path: /api/health/
+              port: 5540
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /api/health/
+              port: 5540
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 6
           volumeMounts:
             - name: data
               mountPath: /data
