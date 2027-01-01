@@ -95,14 +95,14 @@ func Load() (*Config, error) {
 	}
 
 	bucketConfig := BucketConfig{
-		Bucket: bucket,
-		Region: region,
+		Bucket:    bucket,
+		Region:    region,
+		URL:       awsS3Url,
+		PublicURL: awsS3PublicURL,
 	}
 	if strings.ToLower(appEnv) != "production" {
 		bucketConfig.User = localUser
 		bucketConfig.Password = localPassword
-		bucketConfig.URL = awsS3Url
-		bucketConfig.PublicURL = awsS3PublicURL
 	}
 
 	tokenTTL, err := time.ParseDuration(tokenTTLRaw)
