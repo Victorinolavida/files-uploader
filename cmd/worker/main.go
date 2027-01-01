@@ -2,11 +2,14 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"log"
 	"log/slog"
+	"os"
 
 	"files-uploader/config"
 	"files-uploader/internal/db"
+	"files-uploader/internal/health"
 	filesrepository "files-uploader/internal/repository/files"
 	fileservice "files-uploader/internal/service/files"
 	"files-uploader/internal/storage"
@@ -19,7 +22,7 @@ import (
 func main() {
 	appConfig, err := config.Load()
 	if err != nil {
-		log.Panicf("error loading config")
+		log.Panicf("error loading config: %v", err)
 	}
 
 	log := logger.NewLogger(appConfig.AppEnv)
@@ -48,6 +51,22 @@ func main() {
 
 	fileService := fileservice.NewFileServices(repo, objStorage, appConfig.BucketConfig)
 	redisConsumer := consumer.NewConsumer(redisClient, fileService)
+
+	_, stopped, err := startHealthServer(
+		fmt.Sprintf(":%d", appConfig.HealthPort),
+		[]health.Check{redisConsumer.Alive()},
+		health.Dependencies(db.DB, redisClient, objStorage, appConfig.BucketConfig.Bucket),
+	)
+	if err != nil {
+		log.Error("unable to start health server", slog.Int("port", appConfig.HealthPort), slog.Any("error", err))
+		os.Exit(1)
+	}
+	go func() {
+		err := <-stopped
+		log.Error("health server stopped", slog.Int("port", appConfig.HealthPort), slog.Any("error", err))
+		os.Exit(1)
+	}()
+
 	if err := redisConsumer.Run(context.Background()); err != nil {
 		slog.Error("running worker", slog.Any("error", err))
 		panic(1)

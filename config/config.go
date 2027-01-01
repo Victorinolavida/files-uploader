@@ -2,6 +2,7 @@ package config
 
 import (
 	"errors"
+	"fmt"
 	"log/slog"
 	"net"
 	"os"
@@ -19,6 +20,7 @@ type Config struct {
 	AppEnv       string
 	DatabaseURL  string
 	Port         int
+	HealthPort   int // the worker answers the Kubernetes probes here
 	RedisAddr    string
 	TokenConfig  jwt.Config
 	CookieConfig cookie.Config
@@ -37,13 +39,14 @@ type BucketConfig struct {
 }
 
 const (
-	defaultPort    = 8000
-	defaultBucket  = "test"
-	defaultRegion  = "us-east-1"
-	localUser      = "minioadmin"
-	localPassword  = "minioadmin"
-	localRedisHost = "localhost"
-	localRedisPort = "6379"
+	defaultPort       = 8000
+	defaultHealthPort = 8081
+	defaultBucket     = "test"
+	defaultRegion     = "us-east-1"
+	localUser         = "minioadmin"
+	localPassword     = "minioadmin"
+	localRedisHost    = "localhost"
+	localRedisPort    = "6379"
 )
 
 func Load() (*Config, error) {
@@ -71,6 +74,13 @@ func Load() (*Config, error) {
 	}
 	if portInt == 0 {
 		portInt = defaultPort
+	}
+	healthPort := defaultHealthPort
+	if raw := os.Getenv("HEALTH_PORT"); raw != "" {
+		healthPort, err = strconv.Atoi(raw)
+		if err != nil || healthPort < 1 || healthPort > 65535 {
+			return nil, fmt.Errorf("HEALTH_PORT must be a number from 1 to 65535, got %q", raw)
+		}
 	}
 	if bucket == "" {
 		slog.Warn("not bucket configured, using default bucket")
@@ -133,6 +143,7 @@ func Load() (*Config, error) {
 		AppEnv:       appEnv,
 		DatabaseURL:  databaseURL,
 		Port:         portInt,
+		HealthPort:   healthPort,
 		BucketConfig: bucketConfig,
 		RedisAddr:    redisAddr,
 		TokenConfig: jwt.Config{

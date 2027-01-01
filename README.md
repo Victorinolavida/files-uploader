@@ -59,6 +59,8 @@ objects in a background worker.
    ```
 
 The API listens on `http://localhost:3000` (configurable via `PORT`).
+The worker only serves `/livez` and `/healthz`, on port 8081 (configurable via
+`HEALTH_PORT`). Its `/livez` fails when the loop that reads the events is stuck.
 
 ## API
 
@@ -77,6 +79,8 @@ The API listens on `http://localhost:3000` (configurable via `PORT`).
 | GET    | `/uploads/list`           | List the current user's uploaded files          |
 | GET    | `/uploads/events`         | Server-sent events stream of upload updates     |
 | DELETE | `/uploads/{id}`           | Delete an uploaded file                         |
+| GET    | `/livez`                  | 200 while the process works                     |
+| GET    | `/healthz`                | 200 if SQLite, Redis and MinIO work, else 503   |
 
 Mutating requests must include the CSRF token from the CSRF cookie in the
 `X-CSRF-Token` header.

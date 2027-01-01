@@ -1,6 +1,7 @@
 package config
 
 import (
+	"strings"
 	"testing"
 	"time"
 )
@@ -10,6 +11,7 @@ func setBaseEnv(t *testing.T) {
 	for _, key := range []string{
 		"APP_ENV", "DATABASE_URL", "S3_BUCKET", "AWS_REGION", "AWS_S3_PUBLIC_URL",
 		"REDIST_HOST", "REDIST_PORT", "TOKEN_SECRET", "CSRF_SECRET", "COOKIE_TTL", "COOKIE_SECURE",
+		"HEALTH_PORT",
 	} {
 		t.Setenv(key, "")
 	}
@@ -81,5 +83,33 @@ func TestLoadInvalidPort(t *testing.T) {
 	t.Setenv("PORT", "abc")
 	if _, err := Load(); err == nil {
 		t.Fatal("expected an error")
+	}
+}
+
+func TestLoadHealthPort(t *testing.T) {
+	for raw, want := range map[string]int{"": 8081, "1": 1, "9090": 9090, "65535": 65535} {
+		t.Run(raw, func(t *testing.T) {
+			setBaseEnv(t)
+			t.Setenv("HEALTH_PORT", raw)
+			cfg, err := Load()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if cfg.HealthPort != want {
+				t.Errorf("HealthPort = %d, want %d", cfg.HealthPort, want)
+			}
+		})
+	}
+}
+
+func TestLoadInvalidHealthPort(t *testing.T) {
+	for _, raw := range []string{"abc", "0", "-1", "65536", "80.5", " "} {
+		t.Run(raw, func(t *testing.T) {
+			setBaseEnv(t)
+			t.Setenv("HEALTH_PORT", raw)
+			if _, err := Load(); err == nil || !strings.Contains(err.Error(), "HEALTH_PORT") {
+				t.Errorf("err = %v, want one that names HEALTH_PORT", err)
+			}
+		})
 	}
 }
