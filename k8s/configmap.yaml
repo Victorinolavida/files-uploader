@@ -10,5 +10,7 @@ data:
   S3_BUCKET: files-uploader
   AWS_REGION: us-east-1
   AWS_S3_URL: http://minio:9000
+  # Address of the gateway, used in presigned URLs.
+  AWS_S3_PUBLIC_URL: http://localhost:8080
   REDIST_HOST: redis
   REDIST_PORT: "6379"

@@ -5,10 +5,18 @@
 #
 # k8s/secret.yaml is not in git. Create it first:
 #   cp k8s/examples/secret.example.yaml k8s/secret.yaml
+#
+# k8s/gateway.yaml needs NGINX Gateway Fabric in the cluster. With kind, run
+# "just gateway-proxy" once to open the app at http://localhost:8080.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 
 namespace: files-uploader
+
+# Apply in the order written here. The gateway controller only reads the service
+# type from NginxProxy on creation, so NginxProxy must exist before the Gateway.
+sortOptions:
+  order: fifo
 
 resources:
   - k8s/namespace.yaml
@@ -22,6 +30,7 @@ resources:
   - k8s/migrate-job.yaml
   - k8s/api.yaml
   - k8s/worker.yaml
+  - k8s/gateway.yaml
 
 configMapGenerator:
   # Kustomize has no globs: add every new migration here.

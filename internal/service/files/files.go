@@ -38,10 +38,14 @@ type FileServ struct {
 
 func NewFileServices(repo repository.FilesRepository, client *s3.Client, cfg config.BucketConfig) service.FileService {
 	fileServ := &FileServ{
-		repo:          repo,
-		client:        client,
-		presignClient: s3.NewPresignClient(client),
-		bucket:        cfg.Bucket,
+		repo:   repo,
+		client: client,
+		presignClient: s3.NewPresignClient(client, s3.WithPresignClientFromClientOptions(func(o *s3.Options) {
+			if cfg.PublicURL != "" {
+				o.BaseEndpoint = aws.String(cfg.PublicURL)
+			}
+		})),
+		bucket: cfg.Bucket,
 	}
 	return fileServ
 }

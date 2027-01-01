@@ -1,0 +1,79 @@
+# Serves the app and the bucket from one address, http://localhost:8080, so
+# presigned URLs work in the browser without CORS or /etc/hosts changes.
+# Needs NGINX Gateway Fabric (GatewayClass "nginx") in the cluster.
+apiVersion: gateway.nginx.org/v1alpha2
+kind: NginxProxy
+metadata:
+  name: files-uploader
+  namespace: files-uploader
+spec:
+  kubernetes:
+    service:
+      type: NodePort
+      # Cluster: reachable through any node, not only the one running nginx.
+      externalTrafficPolicy: Cluster
+      nodePorts:
+        - port: 30081
+          listenerPort: 80
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: files-uploader
+  namespace: files-uploader
+spec:
+  gatewayClassName: nginx
+  infrastructure:
+    parametersRef:
+      group: gateway.nginx.org
+      kind: NginxProxy
+      name: files-uploader
+  listeners:
+    - name: http
+      port: 80
+      protocol: HTTP
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: api
+  namespace: files-uploader
+spec:
+  parentRefs:
+    - name: files-uploader
+  rules:
+    - matches:
+        - path: { type: PathPrefix, value: / }
+      backendRefs:
+        - name: api
+          port: 80
+---
+# Presigned URLs look like /<bucket>/<key>, so the bucket name is the prefix.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: bucket
+  namespace: files-uploader
+spec:
+  parentRefs:
+    - name: files-uploader
+  rules:
+    - matches:
+        - path: { type: PathPrefix, value: /files-uploader }
+      backendRefs:
+        - name: minio
+          port: 9000
+---
+# nginx allows 1 MB bodies by default; upload parts can be up to 10 MB.
+apiVersion: gateway.nginx.org/v1alpha1
+kind: ClientSettingsPolicy
+metadata:
+  name: upload-size
+  namespace: files-uploader
+spec:
+  targetRef:
+    group: gateway.networking.k8s.io
+    kind: HTTPRoute
+    name: bucket
+  body:
+    maxSize: 16m
