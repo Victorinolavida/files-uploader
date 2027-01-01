@@ -43,13 +43,6 @@ const (
 	localRedisPort = "6379"
 )
 
-// type TokenConfig struct {
-// 	Secret   string        `koanf:"secret"`
-// 	Issuer   string        `koanf:"issuer"`
-// 	Audience string        `koanf:"audience"`
-// 	TTL      time.Duration `koanf:"ttl"`
-// }
-
 func Load() (*Config, error) {
 	if err := godotenv.Load(); err != nil {
 		slog.Warn("No .env file found")
