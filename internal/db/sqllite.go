@@ -3,6 +3,7 @@ package db
 import (
 	"database/sql"
 	"log"
+	"strings"
 
 	"github.com/uptrace/bun"
 	"github.com/uptrace/bun/dialect/sqlitedialect"
@@ -11,8 +12,17 @@ import (
 	_ "modernc.org/sqlite"
 )
 
-func NewDB() *bun.DB {
-	sqlDB, err := sql.Open("sqlite", "./local.db")
+const defaultPath = "./local.db"
+
+// NewDB opens the SQLite database at databaseURL, which uses the same format
+// as dbmate, e.g. "sqlite:./local.db" or "sqlite:/data/local.db".
+func NewDB(databaseURL string) *bun.DB {
+	path := strings.TrimPrefix(databaseURL, "sqlite:")
+	if path == "" {
+		path = defaultPath
+	}
+
+	sqlDB, err := sql.Open("sqlite", path)
 	if err != nil {
 		log.Fatal(err)
 	}
