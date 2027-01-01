@@ -32,3 +32,7 @@ gateway-proxy node="kind-control-plane":
     docker run -d --name files-uploader-gateway --restart unless-stopped \
         --network kind -p 127.0.0.1:8080:8080 \
         alpine/socat:1.8.0.3 TCP-LISTEN:8080,fork,reuseaddr TCP:{{node}}:30081
+
+# run all the tests
+test:
+    go test ./...
